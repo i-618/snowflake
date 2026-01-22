@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snowflake - AI Story Architect</title>
+    
+    <!-- Libraries -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Merriweather:ital,wght@0,300;0,400;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
+        .font-serif { font-family: 'Merriweather', serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        
+        /* Dark mode scrollbar overrides */
+        .dark ::-webkit-scrollbar-track { background: #1e293b; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+
+        /* Animations */
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        
+        .slide-enter-active, .slide-leave-active { transition: all 0.3s ease-out; }
+        .slide-enter-from, .slide-leave-to { transform: translateY(-20px); opacity: 0; }
+
+        .loader {
+            border: 3px solid rgba(14, 165, 233, 0.1);
+            border-radius: 50%;
+            border-top: 3px solid #0ea5e9;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .snowflake-spin {
+            animation: slow-spin 20s linear infinite;
+        }
+        @keyframes slow-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Mermaid Diagram Customization */
+        .dark .mermaid .node rect, .dark .mermaid .node circle, .dark .mermaid .node polygon {
+            fill: #1e293b !important;
+            stroke: #38bdf8 !important;
+            stroke-width: 2px !important;
+        }
+        .dark .mermaid .edgePath .path {
+            stroke: #94a3b8 !important;
+        }
+        
+        .mermaid .node rect, .mermaid .node circle, .mermaid .node polygon {
+            fill: #f1f5f9 !important;
+            stroke: #0284c7 !important;
+            stroke-width: 2px !important;
+        }
+        .mermaid .edgePath .path {
+            stroke: #64748b !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0f172a] dark:text-[#e2e8f0]">
+
+<div id="app" class="min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="border-b border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-50 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-snowflake text-sky-600 dark:text-sky-500 text-2xl"></i>
+                    <span class="font-bold text-xl tracking-tight text-slate-800 dark:text-slate-100">Snowflake<span class="text-sky-600 dark:text-sky-500"> AI Inspired</span></span>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <!-- Theme Toggle -->
+                    <button @click="toggleTheme" class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-yellow-400 transition-colors">
+                        <i class="fa-solid" :class="isDark ? 'fa-sun' : 'fa-moon'"></i>
+                    </button>
+
+                    <!-- API Key Input -->
+                    <div class="relative">
+                        <input 
+                            v-model="apiKey" 
+                            type="password" 
+                            placeholder="Groq API Key"
+                            class="bg-slate-100 border border-slate-300 dark:bg-slate-800 dark:border-slate-700 rounded-full py-1 px-4 text-sm text-slate-800 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none w-32 focus:w-64 transition-all placeholder-slate-400 dark:placeholder-slate-500"
+                            @change="saveApiKey"
+                        >
+                        <i v-if="apiKey" class="fa-solid fa-check text-emerald-500 absolute right-3 top-2 text-xs"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl mx-auto w-full p-4 md:p-8 grid grid-cols-12 gap-6">
+
+        <!-- Left Sidebar: Steps Navigation & Snowflake Visual -->
+        <aside class="col-span-12 md:col-span-3 lg:col-span-2 flex flex-col gap-6">
+            
+            <!-- Dynamic Snowflake Visualizer -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col items-center justify-center shadow-sm relative overflow-hidden">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Structure Growth</div>
+                <div class="relative w-32 h-32 flex items-center justify-center">
+                    <svg viewBox="-100 -100 200 200" class="w-28 h-28 snowflake-spin transition-all duration-1000">
+                        <path :d="snowflakePath" fill="none" class="stroke-sky-500 dark:stroke-sky-400" stroke-width="2" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <div class="text-[10px] text-center mt-2 text-slate-400">
+                    Iteration: {{ currentStep }}
+                </div>
+            </div>
+
+            <!-- Steps List -->
+            <div class="space-y-2">
+                <div v-for="(step, index) in steps" :key="index" 
+                    @click="goToStep(index)"
+                    :class="['cursor-pointer p-3 rounded-lg transition-all flex items-center gap-3 border', 
+                        currentStep === index 
+                            ? 'bg-sky-50 border-sky-500 text-sky-700 dark:bg-sky-500/10 dark:border-sky-500 dark:text-sky-400' 
+                            : 'bg-white border-transparent text-slate-500 hover:bg-slate-100 dark:bg-slate-800/50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                    ]"
+                >
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+                        :class="currentStep === index ? 'bg-sky-600 dark:bg-sky-500 text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'">
+                        {{ index + 1 }}
+                    </div>
+                    <span class="font-medium text-sm">{{ step.title }}</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center: Interactive Canvas -->
+        <section class="col-span-12 md:col-span-9 lg:col-span-10 bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-6 min-h-[80vh] relative overflow-hidden shadow-xl transition-colors duration-300">
+            
+            <!-- Loading Overlay -->
+            <div v-if="isLoading" class="absolute inset-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
+                <div class="loader w-12 h-12 mb-4"></div>
+                <p class="text-sky-600 dark:text-sky-400 font-mono animate-pulse">{{ loadingMessage }}</p>
+            </div>
+
+            <!-- Error Banner -->
+            <div v-if="error" class="mb-6 bg-red-50 border border-red-200 text-red-700 dark:bg-red-500/10 dark:border-red-500/50 dark:text-red-200 p-4 rounded-lg flex justify-between items-center">
+                <span><i class="fa-solid fa-triangle-exclamation mr-2"></i> {{ error }}</span>
+                <button @click="error = null" class="hover:text-red-900 dark:hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Step 1: The Hook -->
+            <div v-if="currentStep === 0" class="space-y-6">
+                <header class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">The One-Sentence Hook</h2>
+                        <p class="text-slate-500 dark:text-slate-400">Start with a seed idea, or use one of our suggestions.</p>
+                    </div>
+                </header>
+
+                <textarea v-model="story.rawIdea" class="w-full h-32 bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:text-white rounded-xl p-4 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none resize-none transition-colors" placeholder="Type your idea here, or click a suggestion below..."></textarea>
+
+                <div class="flex justify-between items-center">
+                    <button @click="generateHooks" :disabled="!story.rawIdea" class="bg-sky-600 hover:bg-sky-500 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-sky-200 dark:shadow-none">
+                        <i class="fa-solid fa-bolt mr-2"></i> Generate 5 Variations
+                    </button>
+                    <button @click="fillRandomSeed" class="text-xs bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 px-3 py-2 rounded transition">
+                         <i class="fa-solid fa-shuffle mr-1"></i> Randomize Idea
+                    </button>
+                </div>
+
+                <!-- Initial Suggestions -->
+                <div v-if="story.hookOptions.length === 0" class="mt-6">
+                    <p class="text-xs font-bold text-slate-400 uppercase mb-3">Need inspiration? Try one of these:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div v-for="(seed, idx) in suggestedSeeds" :key="idx" 
+                             @click="useSeed(seed)"
+                             class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-lg cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md transition group h-full flex flex-col justify-between">
+                            <p class="text-sm text-slate-600 dark:text-slate-300 mb-2 italic">"{{ seed }}"</p>
+                            <span class="text-xs font-bold text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity">Use this idea <i class="fa-solid fa-arrow-right ml-1"></i></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Generated Options -->
+                <div v-if="story.hookOptions.length > 0" class="grid gap-4 mt-8">
+                    <p class="text-xs font-bold text-slate-400 uppercase">Select the best hook:</p>
+                    <div v-for="(option, idx) in story.hookOptions" :key="idx" 
+                        @click="selectHook(option)"
+                        class="p-4 rounded-xl border cursor-pointer transition-all group"
+                        :class="story.selectedHook === option ? 'bg-sky-50 border-sky-500 ring-1 ring-sky-500 dark:bg-sky-500/20' : 'bg-white border-slate-200 hover:border-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:hover:border-slate-500'"
+                    >
+                        <div class="flex justify-between">
+                            <h3 class="font-bold text-xs uppercase mb-2" :class="story.selectedHook === option ? 'text-sky-700 dark:text-sky-300' : 'text-slate-500'">Option {{ idx + 1 }}</h3>
+                            <i v-if="story.selectedHook === option" class="fa-solid fa-circle-check text-sky-600 dark:text-sky-400"></i>
+                        </div>
+                        <p class="text-lg font-serif leading-relaxed" :class="story.selectedHook === option ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'">"{{ option }}"</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: The Synopsis (One Paragraph) -->
+            <div v-else-if="currentStep === 1" class="space-y-6">
+                <header>
+                    <h2 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">The "Three Disaster" Summary</h2>
+                    <p class="text-slate-500 dark:text-slate-400">Expand your hook into a full paragraph. Review the options below.</p>
+                    <div class="mt-2 text-sm bg-slate-100 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-sky-300 inline-block px-3 py-1 rounded">
+                        Current Hook: "{{ story.selectedHook }}"
+                    </div>
+                </header>
+
+                <div class="flex gap-4 items-center">
+                    <button @click="generateSynopsis" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-md shadow-purple-200 dark:shadow-none">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-2"></i> Draft Options
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Options List -->
+                    <div class="space-y-4">
+                        <div v-if="story.synopsisOptions.length === 0" class="text-slate-400 italic text-sm p-4">
+                            Click 'Draft Options' to generate ideas...
+                        </div>
+                         <div v-for="(syn, idx) in story.synopsisOptions" :key="idx" 
+                            class="p-4 rounded-lg border transition-all text-sm bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700"
+                        >
+                            <div class="flex justify-between items-start mb-2">
+                                <h4 class="font-bold text-lg text-slate-800 dark:text-slate-200">{{ syn.title }}</h4>
+                                <button @click="selectSynopsis(syn)" class="bg-slate-100 hover:bg-green-100 text-slate-600 hover:text-green-700 border border-slate-200 px-3 py-1 rounded text-xs transition dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-green-900 dark:hover:text-green-300">
+                                    Select
+                                </button>
+                            </div>
+                            <p class="text-slate-500 dark:text-slate-400 mb-3 italic">"{{ syn.summary }}"</p>
+                            
+                            <!-- Elaborate Logic -->
+                            <details class="group">
+                                <summary class="cursor-pointer text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline list-none flex items-center gap-1">
+                                    <i class="fa-solid fa-chevron-right group-open:rotate-90 transition-transform"></i> Read Full Paragraph
+                                </summary>
+                                <div class="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded border border-slate-100 dark:border-slate-700">
+                                    <p class="font-serif leading-relaxed text-slate-800 dark:text-slate-300">{{ syn.full }}</p>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                    <!-- Final Selection Display -->
+                    <div class="bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 p-4 rounded-xl flex flex-col">
+                        <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Selected Story Arc</h3>
+                        <textarea v-model="story.finalSynopsis" class="w-full flex-1 min-h-[300px] bg-transparent text-slate-800 dark:text-slate-300 font-serif leading-loose outline-none resize-none" placeholder="Select an option on the left to lock it in..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Character Workshop -->
+            <div v-else-if="currentStep === 2" class="space-y-6">
+                <header class="flex justify-between items-end">
+                    <div>
+                        <h2 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Character Cast</h2>
+                        <p class="text-slate-500 dark:text-slate-400">Define the archetypes. Chat with them to find their voice.</p>
+                    </div>
+                    <button @click="generateCharacters" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm transition shadow-md shadow-emerald-200 dark:shadow-none" :disabled="!story.finalSynopsis">
+                        <i class="fa-solid fa-users mr-2"></i> Auto-Detect Cast
+                    </button>
+                </header>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div v-for="(char, idx) in story.characters" :key="idx" class="bg-white border border-slate-200 dark:bg-slate-800 dark:border-slate-700 rounded-xl p-5 flex flex-col shadow-sm transition hover:shadow-md">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <h3 class="font-bold text-lg text-slate-900 dark:text-white">{{ char.name }}</h3>
+                                <div class="flex gap-2 mt-1">
+                                    <span class="text-[10px] px-2 py-0.5 rounded border bg-slate-100 border-slate-200 text-emerald-600 dark:bg-slate-700 dark:border-slate-600 dark:text-emerald-400 uppercase font-bold tracking-wider">{{ char.role }}</span>
+                                </div>
+                            </div>
+                            <button @click="openChat(char)" class="text-slate-400 hover:text-emerald-600 dark:hover:text-white transition" title="Interview this character">
+                                <i class="fa-solid fa-comments text-xl"></i>
+                            </button>
+                        </div>
+                        
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4 font-medium"><i class="fa-solid fa-briefcase mr-1 text-slate-400"></i> {{ char.occupation }}</p>
+
+                        <!-- Expanded Profile (Always Visible) -->
+                        <div class="mt-auto space-y-3 text-sm border-t border-slate-100 dark:border-slate-700 pt-3">
+                            <div>
+                                <span class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-1">Bio</span>
+                                <p class="text-slate-700 dark:text-slate-300 leading-relaxed text-xs">{{ char.bio }}</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="bg-green-50 dark:bg-green-900/20 p-2 rounded border border-green-100 dark:border-green-800/30">
+                                    <span class="block text-[10px] font-bold text-green-600 dark:text-green-400 uppercase mb-1">Strength</span>
+                                    <p class="text-slate-700 dark:text-slate-300 text-xs">{{ char.strength }}</p>
+                                </div>
+                                <div class="bg-red-50 dark:bg-red-900/20 p-2 rounded border border-red-100 dark:border-red-800/30">
+                                    <span class="block text-[10px] font-bold text-red-600 dark:text-red-400 uppercase mb-1">Weakness</span>
+                                    <p class="text-slate-700 dark:text-slate-300 text-xs">{{ char.weakness }}</p>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Preferences</span>
+                                <p class="text-slate-600 dark:text-slate-400 text-xs italic">{{ char.preferences }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Modal (unchanged) -->
+                <div v-if="activeChatChar" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+                    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+                        <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-white font-bold">{{ activeChatChar.name[0] }}</div>
+                                <div>
+                                    <h3 class="font-bold text-slate-900 dark:text-white">Interviewing {{ activeChatChar.name }}</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Persona Active</p>
+                                </div>
+                            </div>
+                            <button @click="activeChatChar = null" class="text-slate-400 hover:text-slate-600 dark:hover:text-white"><i class="fa-solid fa-times"></i></button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-4 space-y-4 bg-white dark:bg-slate-900" id="chatContainer">
+                            <div v-for="(msg, i) in chatHistory" :key="i" :class="['flex', msg.role === 'user' ? 'justify-end' : 'justify-start']">
+                                <div :class="['max-w-[80%] p-3 rounded-lg text-sm shadow-sm', msg.role === 'user' ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700']">
+                                    {{ msg.content }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex gap-2">
+                            <input v-model="chatInput" @keyup.enter="sendChatMessage" placeholder="Ask them a question..." class="flex-1 bg-white border border-slate-300 dark:bg-slate-800 dark:border-none rounded-lg px-4 py-2 text-slate-900 dark:text-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                            <button @click="sendChatMessage" class="bg-emerald-600 hover:bg-emerald-500 text-white w-10 h-10 rounded-lg flex items-center justify-center shadow-sm">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Flowchart & Scenarios -->
+            <div v-else-if="currentStep === 3" class="h-full flex flex-col">
+                <header class="mb-4 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-3xl font-bold text-slate-900 dark:text-white">Plot Flowchart</h2>
+                        <p class="text-slate-500 dark:text-slate-400">Choose a structural strategy, then visualize.</p>
+                    </div>
+                </header>
+                
+                <div class="flex-1 flex flex-col gap-4 overflow-hidden">
+                    <!-- Strategy Selection (Less Text) -->
+                    <div v-if="!mermaidCode" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div v-if="story.plotOptions.length === 0" class="col-span-3 flex flex-col items-center justify-center h-64 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
+                            <button @click="generatePlotStrategies" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-3 rounded-lg font-bold shadow-lg transition">
+                                <i class="fa-solid fa-brain mr-2"></i> Brainstorm 3 Plot Structures
+                            </button>
+                        </div>
+                        <div v-else v-for="(opt, idx) in story.plotOptions" :key="idx" 
+                             @click="selectPlotOption(opt)"
+                             class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-6 rounded-xl cursor-pointer hover:border-indigo-500 hover:shadow-lg transition group">
+                            <h4 class="font-bold text-indigo-600 dark:text-indigo-400 mb-2">{{ opt.title }}</h4>
+                            <p class="text-sm text-slate-600 dark:text-slate-300">{{ opt.description }}</p>
+                            <div class="mt-4 text-xs font-bold text-slate-400 group-hover:text-indigo-500 flex items-center">
+                                Generate Graph <i class="fa-solid fa-arrow-right ml-2"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- The Graph -->
+                    <div v-else class="flex-1 bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 rounded-xl p-4 overflow-auto relative">
+                        <div class="absolute top-4 right-4 z-10 flex gap-2">
+                             <button @click="mermaidCode = ''" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded text-xs dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                                <i class="fa-solid fa-arrow-left mr-1"></i> Back to Strategies
+                            </button>
+                            <button @click="generateFlowchart" class="bg-slate-200 hover:bg-slate-300 text-red-700 px-3 py-1 rounded text-xs dark:bg-slate-800 dark:text-red-400 dark:hover:bg-slate-700 border border-red-200 dark:border-red-900/50">
+                                <i class="fa-solid fa-rotate mr-1"></i> Retry/Regen
+                            </button>
+                            <button @click="branchScenario" class="bg-white hover:bg-slate-50 text-indigo-600 border border-slate-200 shadow-sm px-3 py-1 rounded text-xs dark:bg-slate-800 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-slate-700">
+                                <i class="fa-solid fa-code-branch mr-1"></i> Branch "What If"
+                            </button>
+                        </div>
+                        <div class="mermaid text-center" ref="mermaidDiv"></div>
+                    </div>
+                </div>
+            </div>
+
+             <!-- Step 5: Scene Board & Writer -->
+             <div v-else-if="currentStep === 4" class="h-full flex flex-col">
+                <header class="mb-4 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-3xl font-bold text-slate-900 dark:text-white">Scene Board</h2>
+                        <p class="text-slate-500 dark:text-slate-400">Select a pacing strategy, then write.</p>
+                    </div>
+                </header>
+
+                <div class="flex-1 h-full overflow-hidden">
+                    <!-- Strategy Selection for Scenes -->
+                    <div v-if="story.scenes.length === 0" class="h-full flex items-center justify-center">
+                         <div v-if="story.sceneOptions.length === 0" class="text-center">
+                            <button @click="generateSceneStrategies" class="bg-sky-600 hover:bg-sky-500 text-white px-8 py-4 rounded-xl font-bold shadow-xl text-lg transition">
+                                <i class="fa-solid fa-layer-group mr-2"></i> Brainstorm Scene Lists
+                            </button>
+                            <p class="mt-4 text-slate-400">We will generate 3 different pacing strategies first.</p>
+                        </div>
+                         <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl px-4">
+                            <div v-for="(opt, idx) in story.sceneOptions" :key="idx" 
+                                 @click="selectSceneOption(opt)"
+                                 class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-6 rounded-xl cursor-pointer hover:border-sky-500 hover:shadow-lg transition group text-left">
+                                <div class="w-10 h-10 rounded-full bg-sky-100 dark:bg-sky-900/50 flex items-center justify-center text-sky-600 dark:text-sky-400 mb-4 font-bold text-sm">
+                                    {{ idx + 1 }}
+                                </div>
+                                <h4 class="font-bold text-lg text-slate-900 dark:text-white mb-2">{{ opt.style }}</h4>
+                                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{{ opt.description }}</p>
+                                <button class="mt-6 w-full py-2 rounded border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400 text-sm group-hover:bg-sky-600 group-hover:text-white group-hover:border-transparent transition">
+                                    Generate This List
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scene Board (Visible after selection) -->
+                    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full overflow-hidden">
+                        <!-- Scene List -->
+                        <div class="col-span-1 overflow-y-auto space-y-3 pr-2 pb-20">
+                            <div class="flex justify-between items-center mb-2 px-1">
+                                <span class="text-xs font-bold text-slate-400 uppercase">Your Scenes</span>
+                                <button @click="story.scenes = []; story.sceneOptions = []" class="text-xs text-red-400 hover:underline">Reset</button>
+                            </div>
+                            <div v-for="(scene, idx) in story.scenes" :key="idx"
+                                @click="openEditor(scene)"
+                                :class="['p-4 rounded-lg border cursor-pointer transition-all', 
+                                    currentScene === scene 
+                                        ? 'bg-sky-50 border-sky-500 shadow-sm dark:bg-sky-900/40 dark:border-sky-500' 
+                                        : 'bg-white border-slate-200 hover:border-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:hover:border-slate-500']"
+                            >
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-xs font-bold uppercase" :class="currentScene === scene ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500'">Scene {{ idx + 1 }}</span>
+                                    <span v-if="scene.content" class="text-[10px] bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-green-900 dark:text-green-300 dark:border-none px-2 rounded-full">Drafted</span>
+                                </div>
+                                <h4 class="font-bold mb-1" :class="currentScene === scene ? 'text-slate-900 dark:text-slate-200' : 'text-slate-700 dark:text-slate-300'">{{ scene.title }}</h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{{ scene.conflict }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Editor -->
+                        <div class="col-span-1 lg:col-span-2 bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 rounded-xl flex flex-col overflow-hidden relative shadow-inner">
+                            <div v-if="!currentScene" class="flex-1 flex items-center justify-center text-slate-400 dark:text-slate-600 flex-col">
+                                <i class="fa-regular fa-file-lines text-4xl mb-4"></i>
+                                <p>Select a scene to start writing.</p>
+                            </div>
+                            <div v-else class="flex flex-col h-full">
+                                <!-- Editor Toolbar -->
+                                <div class="bg-white border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800 p-3 flex justify-between items-center">
+                                    <span class="font-bold text-slate-700 dark:text-slate-200 text-sm">{{ currentScene.title }}</span>
+                                    <div class="flex gap-2">
+                                        <button @click="aiAssist('expand')" class="text-xs bg-slate-100 hover:bg-sky-100 hover:text-sky-700 hover:border-sky-300 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:hover:bg-sky-600 dark:hover:text-white dark:text-slate-400 dark:border-slate-700 px-2 py-1 rounded transition" title="Expand current text">
+                                            <i class="fa-solid fa-maximize mr-1"></i> Expand
+                                        </button>
+                                        <button @click="aiAssist('sensory')" class="text-xs bg-slate-100 hover:bg-purple-100 hover:text-purple-700 hover:border-purple-300 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:hover:bg-purple-600 dark:hover:text-white dark:text-slate-400 dark:border-slate-700 px-2 py-1 rounded transition" title="Add Sensory Details">
+                                            <i class="fa-solid fa-eye mr-1"></i> Sensory
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- Text Area -->
+                                <textarea v-model="currentScene.content" class="flex-1 bg-transparent p-6 text-slate-800 dark:text-slate-300 font-serif leading-loose outline-none resize-none focus:bg-white dark:focus:bg-slate-900/50 transition-colors" placeholder="Start writing..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+    
+    <!-- Footer: Info & Instructions -->
+    <footer class="max-w-7xl mx-auto w-full p-6 mt-8 border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+                <h4 class="font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase text-xs tracking-wider">About the Snowflake Method</h4>
+                <p class="leading-relaxed">
+                    Designed by Randy Ingermanson, the Snowflake Method is a structured approach to writing a novel. 
+                    It mimics the creation of a fractal: starting with a simple shape (a one-sentence summary) and iteratively adding complexity (expanding to a paragraph, then character profiles, then a synopsis, scene list, and finally the draft). 
+                    This app uses AI to accelerate each expansion step while keeping you in control of the creative direction.
+                </p>
+            </div>
+            <div>
+                <h4 class="font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase text-xs tracking-wider">Getting a Groq API Key</h4>
+                <ol class="list-decimal list-inside space-y-1 ml-1">
+                    <li>Visit the <a href="https://console.groq.com" target="_blank" class="text-sky-600 hover:underline">Groq Console</a>.</li>
+                    <li>Sign up or log in with your email/GitHub/Google.</li>
+                    <li>Navigate to the <strong>API Keys</strong> section.</li>
+                    <li>Click <strong>Create API Key</strong> and copy the string starting with <code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">gsk_</code>.</li>
+                    <li>Paste it into the top-right field of this app.</li>
+                </ol>
+                <p class="mt-2 text-xs italic opacity-75">* The key is stored locally in your browser and sent directly to Groq's API.</p>
+            </div>
+        </div>
+        <a href="https://www.authorhouse.com/en/how-to-plan-your-book">
+            <img src="snowflake-method.jpg" alt="Snowflake Logo" class="w-full h-auto mt-6">
+        </a>
+        <div class="text-center mt-8 pt-8 border-t border-slate-100 dark:border-slate-800/50 text-xs opacity-50">
+            Snowflake &copy; {{ new Date().getFullYear() }}
+        </div>
+    </footer>
+</div>
+
+<script>
+    const { createApp } = Vue;
+
+    createApp({
+        data() {
+            return {
+                apiKey: localStorage.getItem('groq_api_key') || '',
+                currentStep: 0,
+                isLoading: false,
+                loadingMessage: '',
+                error: null,
+                isDark: false, // Default Light Theme
+                
+                // Story Data
+                story: {
+                    rawIdea: '',
+                    hookOptions: [],
+                    selectedHook: '',
+                    
+                    synopsisOptions: [], // { title, summary, full }
+                    selectedSynopsis: '',
+                    finalSynopsis: '',
+                    
+                    characters: [], // { name, role, occupation, strength, weakness, preferences, bio, motivation }
+                    
+                    plotOptions: [], // { title, description }
+                    selectedPlotOption: null,
+
+                    sceneOptions: [], // { style, description }
+                    scenes: [] // { title, conflict, content }
+                },
+
+                settings: {
+                    tone: 'Mystery/Suspense'
+                },
+
+                // UI State
+                activeChatChar: null,
+                chatInput: '',
+                chatHistory: [],
+                mermaidCode: '',
+                currentScene: null,
+
+                randomSeeds: [
+                    "A society where currency is time remaining in your life.",
+                    "A chef who cooks meals that let people relive their best memories.",
+                    "An astronaut discovers a medieval kingdom on a rogue planet.",
+                    "A detective who falls in love with the ghost he is investigating.",
+                    "A library where books rewrite themselves based on who reads them.",
+                    "The world's last tree is guarded by a robot who doesn't know what a tree is.",
+                    "A musician whose songs can manipulate the weather.",
+                    "An app that predicts the minor inconveniences of your day with 100% accuracy."
+                ],
+                
+                // New suggested seeds for easy access
+                suggestedSeeds: [],
+
+                // Steps Def
+                steps: [
+                    { title: "The Hook" },
+                    { title: "The Synopsis" },
+                    { title: "Characters" },
+                    { title: "Flowchart" },
+                    { title: "Drafting" }
+                ]
+            }
+        },
+        mounted() {
+            this.initMermaid();
+            // Pick 3 random seeds for suggestions
+            this.suggestedSeeds = this.randomSeeds
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 3);
+                
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                // this.toggleTheme(); 
+            }
+        },
+        computed: {
+            snowflakePath() {
+                // Generates SVG path for Koch Snowflake iteration based on step
+                const iterations = this.currentStep; 
+                const p = (p1, p2, t) => ({ x: p1.x + (p2.x - p1.x) * t, y: p1.y + (p2.y - p1.y) * t });
+                const rotate = (point, pivot, angle) => {
+                    const s = Math.sin(angle);
+                    const c = Math.cos(angle);
+                    const px = point.x - pivot.x;
+                    const py = point.y - pivot.y;
+                    return { x: px * c - py * s + pivot.x, y: px * s + py * c + pivot.y };
+                };
+                const generateSegments = (p1, p2, depth) => {
+                    if (depth === 0) return [p1, p2];
+                    const oneThird = p(p1, p2, 1/3);
+                    const twoThirds = p(p1, p2, 2/3);
+                    const peak = rotate(twoThirds, oneThird, -Math.PI / 3);
+                    const seg1 = generateSegments(p1, oneThird, depth - 1);
+                    const seg2 = generateSegments(oneThird, peak, depth - 1);
+                    const seg3 = generateSegments(peak, twoThirds, depth - 1);
+                    const seg4 = generateSegments(twoThirds, p2, depth - 1);
+                    return [...seg1.slice(0, -1), ...seg2.slice(0, -1), ...seg3.slice(0, -1), ...seg4];
+                };
+                const r = 80;
+                const center = {x: 0, y: 10}; 
+                const p1 = { x: center.x, y: center.y - r };
+                const p2 = rotate(p1, center, 2 * Math.PI / 3);
+                const p3 = rotate(p1, center, 4 * Math.PI / 3);
+                const depth = Math.min(iterations, 4); 
+                const side1 = generateSegments(p1, p2, depth);
+                const side2 = generateSegments(p2, p3, depth);
+                const side3 = generateSegments(p3, p1, depth);
+                const allPoints = [...side1.slice(0, -1), ...side2.slice(0, -1), ...side3];
+                return `M ${allPoints.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' L ')} Z`;
+            }
+        },
+        methods: {
+            fillRandomSeed() {
+                const random = this.randomSeeds[Math.floor(Math.random() * this.randomSeeds.length)];
+                this.story.rawIdea = random;
+            },
+            useSeed(seed) {
+                this.story.rawIdea = seed;
+            },
+            toggleTheme() {
+                this.isDark = !this.isDark;
+                if (this.isDark) { document.documentElement.classList.add('dark'); } 
+                else { document.documentElement.classList.remove('dark'); }
+                if (this.currentStep === 3) { this.$nextTick(() => this.renderChart()); }
+            },
+            saveApiKey() { localStorage.setItem('groq_api_key', this.apiKey); },
+            goToStep(idx) {
+                if (idx > 0 && !this.story.selectedHook) return this.showError("Finish Step 1 first.");
+                if (idx > 1 && !this.story.finalSynopsis) return this.showError("Finish Step 2 first.");
+                this.currentStep = idx;
+                if (idx === 3) this.$nextTick(() => this.renderChart());
+            },
+            showError(msg) {
+                this.error = msg;
+                setTimeout(() => this.error = null, 4000);
+            },
+            initMermaid() { mermaid.initialize({ startOnLoad: false, theme: 'base' }); },
+            async renderChart() {
+                if (!this.mermaidCode) return;
+                await this.$nextTick();
+                const element = this.$refs.mermaidDiv;
+                if (!element) return; 
+                try {
+                    const id = `mermaid-${Date.now()}`;
+                    const { svg } = await mermaid.render(id, this.mermaidCode);
+                    element.innerHTML = svg;
+                } catch (e) {
+                    console.error("Mermaid Render Error", e);
+                    element.innerHTML = `<p class="text-red-500 mt-4 text-sm font-mono bg-red-50 p-2 rounded border border-red-200">Graph syntax error: ${e.message}<br>Try regenerating.</p>`;
+                }
+            },
+            safeJSONParse(str) {
+                if (!str) return null;
+                try {
+                    let cleaned = str.replace(/```json/g, '').replace(/```/g, '').trim();
+                    const firstBrace = cleaned.indexOf('{');
+                    const lastBrace = cleaned.lastIndexOf('}');
+                    if (firstBrace !== -1 && lastBrace !== -1) {
+                        cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+                    }
+                    return JSON.parse(cleaned);
+                } catch (e) {
+                    console.error("JSON Parse Error", e);
+                    this.showError("AI response format error. Check console.");
+                    return null;
+                }
+            },
+            cleanMermaidCode(str) {
+                if (!str) return '';
+                // Robust cleaning
+                let cleaned = str.replace(/```mermaid/g, '').replace(/```/g, '').trim();
+                
+                // Find start
+                const match = cleaned.match(/graph\s+(TD|LR|TB|BT)/);
+                if (match) { 
+                    cleaned = cleaned.substring(match.index); 
+                }
+
+                // Safety: remove parentheses in node labels if they look like A[Label (stuff)] which sometimes breaks
+                // Note: Modern mermaid handles () better inside quotes, but we force quotes in prompt. 
+                // Let's ensure quotes are used. 
+                
+                return cleaned;
+            },
+            async callGroq(messages, jsonMode = false) {
+                if (!this.apiKey) { this.showError("API Key required in top right corner."); return null; }
+                this.isLoading = true;
+                const model = "groq/compound"; 
+                try {
+                    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                        method: "POST",
+                        headers: { "Authorization": `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            model: model, messages: messages, temperature: 0.7,
+                            response_format: jsonMode ? { type: "json_object" } : undefined
+                        })
+                    });
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(`API Error: ${err.error?.message || response.status}`);
+                    }
+                    const data = await response.json();
+                    return data.choices[0].message.content;
+                } catch (e) {
+                    this.showError(e.message);
+                    return null;
+                } finally {
+                    this.isLoading = false;
+                }
+            },
+
+            // --- STEP 1: HOOKS ---
+            async generateHooks() {
+                this.loadingMessage = "Brainstorming 5 killer hooks...";
+                const prompt = `Based on the idea: "${this.story.rawIdea}", generate 5 distinct, high-concept one-sentence story hooks. Return JSON in this format: { "hooks": ["string", "string", "string", "string", "string"] }`;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.hooks) this.story.hookOptions = data.hooks;
+                }
+            },
+            selectHook(hook) {
+                this.story.selectedHook = hook;
+                this.currentStep = 1;
+            },
+
+            // --- STEP 2: SYNOPSIS ---
+            async generateSynopsis() {
+                this.loadingMessage = "Drafting 3 fractal directions...";
+                const prompt = `
+                    Hook: "${this.story.selectedHook}"
+                    Tone: ${this.settings.tone}
+                    Task: Write 3 different direction summaries for this story (Snowflake Step 2).
+                    Return JSON: { "options": [
+                        { "title": "Catchy Title", "summary": "One sentence summary.", "full": "Full 5-sentence paragraph (Setup, 3 Disasters, Ending)" }
+                    ] }
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.options) this.story.synopsisOptions = data.options;
+                }
+            },
+            selectSynopsis(syn) {
+                this.story.selectedSynopsis = syn;
+                this.story.finalSynopsis = syn.full;
+            },
+
+            // --- STEP 3: CHARACTERS ---
+            async generateCharacters() {
+                this.loadingMessage = "Designing character profiles...";
+                const prompt = `
+                    Synopsis: "${this.story.finalSynopsis}"
+                    Task: Create 5 main characters with deep attributes.
+                    Return JSON: { "characters": [
+                        { 
+                            "name": "Name", 
+                            "role": "Protagonist/Antagonist/Support", 
+                            "occupation": "Job Title",
+                            "strength": "Key Strength",
+                            "weakness": "Key Flaw",
+                            "preferences": "Likes/Dislikes",
+                            "bio": "2 sentence bio" 
+                        }
+                    ] }
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.characters) {
+                        this.story.characters = data.characters.map(c => ({...c, motivation: '', chatHistory: []}));
+                    }
+                }
+            },
+            openChat(char) {
+                this.activeChatChar = char;
+                this.chatHistory = [];
+                this.chatHistory.push({
+                    role: "system", 
+                    content: `You are ${char.name}, a ${char.role}. Occ: ${char.occupation}. Flaw: ${char.weakness}. Story: ${this.story.selectedHook}. Bio: ${char.bio}. Answer as the character.`
+                });
+            },
+            async sendChatMessage() {
+                if (!this.chatInput) return;
+                const userMsg = this.chatInput;
+                this.chatHistory.push({ role: "user", content: userMsg });
+                this.chatInput = ''; 
+                this.activeChatChar = {...this.activeChatChar}; 
+                this.loadingMessage = `${this.activeChatChar.name} is thinking...`;
+                const reply = await this.callGroq(this.chatHistory);
+                if (reply) {
+                    this.chatHistory.push({ role: "assistant", content: reply });
+                    this.$nextTick(() => {
+                        const container = document.getElementById('chatContainer');
+                        if(container) container.scrollTop = container.scrollHeight;
+                    });
+                }
+            },
+
+            // --- STEP 4: FLOWCHART STRATEGIES ---
+            async generatePlotStrategies() {
+                this.loadingMessage = "Brainstorming structural approaches...";
+                const prompt = `
+                    Synopsis: "${this.story.finalSynopsis}"
+                    Task: Suggest 3 distinct plot structure strategies (e.g., "The Hero's Journey", "Tragedy", "Mystery Thriller Arc", "Non-Linear").
+                    Return JSON: { "options": [{ "title": "Strategy Name", "description": "Short explanation of how this structure shapes the story." }] }
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.options) this.story.plotOptions = data.options;
+                }
+            },
+            async selectPlotOption(option) {
+                this.story.selectedPlotOption = option;
+                await this.generateFlowchart();
+            },
+            async generateFlowchart() {
+                this.loadingMessage = `Building graph for: ${this.story.selectedPlotOption.title}...`;
+                const prompt = `
+                    Synopsis: "${this.story.finalSynopsis}"
+                    Strategy: "${this.story.selectedPlotOption.title}" (${this.story.selectedPlotOption.description})
+                    Task: Create a complex Mermaid.js flowchart (graph TD).
+                    
+                    CRITICAL RULES FOR MERMAID SYNTAX:
+                    1. START with "graph TD".
+                    2. Use alphanumeric IDs for nodes (e.g. A, B, C, Node1).
+                    3. Put labels in quotes: A["Start Here"] --> B["Next Step"].
+                    4. DO NOT use parentheses () or braces {} inside the label text unless strictly necessary.
+                    5. Return ONLY the code.
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}]);
+                if (res) {
+                    this.mermaidCode = this.cleanMermaidCode(res);
+                    this.$nextTick(() => this.renderChart());
+                }
+            },
+            async branchScenario() {
+                this.loadingMessage = "Simulating alternate timelines...";
+                const prompt = `
+                    Existing Graph: ${this.mermaidCode}
+                    Task: Add a "What If" alternative path starting from a middle node.
+                    Return FULL updated Mermaid code starting with "graph TD".
+                    Ensure valid syntax: NodeID["Label Text"].
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}]);
+                if (res) {
+                    this.mermaidCode = this.cleanMermaidCode(res);
+                    this.$nextTick(() => this.renderChart());
+                }
+            },
+
+            // --- STEP 5: SCENE STRATEGIES ---
+            async generateSceneStrategies() {
+                this.loadingMessage = "Devising pacing strategies...";
+                const prompt = `
+                    Synopsis: "${this.story.finalSynopsis}"
+                    Task: Suggest 3 scene pacing strategies (e.g., "High Octane Action", "Slow Burn Mystery", "Character Focused").
+                    Return JSON: { "options": [{ "style": "Strategy Name", "description": "How this affects the scene list." }] }
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.options) this.story.sceneOptions = data.options;
+                }
+            },
+            async selectSceneOption(option) {
+                this.loadingMessage = `Drafting scenes: ${option.style}...`;
+                const prompt = `
+                    Synopsis: "${this.story.finalSynopsis}"
+                    Pacing Strategy: "${option.style}"
+                    Task: Break this into 5 key scenes adhering to the strategy.
+                    Return JSON: { "scenes": [{ "title": "Scene Name", "conflict": "Specific conflict details" }] }
+                `;
+                const res = await this.callGroq([{role: "user", content: prompt}], true);
+                if (res) {
+                    const data = this.safeJSONParse(res);
+                    if (data && data.scenes) {
+                        this.story.scenes = data.scenes.map(s => ({...s, content: ''}));
+                    }
+                }
+            },
+            openEditor(scene) { this.currentScene = scene; },
+            async aiAssist(type) {
+                if (!this.currentScene) return;
+                this.loadingMessage = "Polishing prose...";
+                const currentText = this.currentScene.content || "The scene begins...";
+                let prompt = "";
+                if (type === 'expand') {
+                    prompt = `Context: ${this.currentScene.title}. Conflict: ${this.currentScene.conflict}. Current Text: "${currentText}". Task: Continue writing next 3 sentences.`;
+                } else if (type === 'sensory') {
+                    prompt = `Current Text: "${currentText}". Task: Rewrite last sentence with sensory details. Return sentence only.`;
+                }
+                const res = await this.callGroq([{role: "user", content: prompt}]);
+                if (res) { this.currentScene.content += (this.currentScene.content ? "\n" : "") + res; }
+            }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
